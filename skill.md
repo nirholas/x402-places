@@ -23,7 +23,7 @@ This service speaks **x402** (HTTP 402 Payment Required, <https://x402.org>).
 | EVM | `base-sepolia` (`base` on mainnet) | USDC | `0x40252CFDF8B20Ed757D61ff157719F33Ec332402` |
 | Solana | `solana` (`solana-devnet` on devnet) | USDC | `WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW` |
 
-Facilitator: `https://x402.org/facilitator` (verifies and settles both rails).
+Facilitator: `FACILITATOR_URL`, default `https://x402.org/facilitator`, which lists only `base-sepolia` and `solana-devnet` (checked 2026-12-10). The default Solana network is `solana` (mainnet), so run with `SOLANA_NETWORK=devnet` against the default facilitator, or use one that lists `solana`.
 
 Flow:
 

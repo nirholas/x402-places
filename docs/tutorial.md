@@ -198,8 +198,11 @@ SOLANA_NETWORK=mainnet-beta
 SOLANA_PAY_TO_ADDRESS=YourRealSolanaAddress
 SOLANA_RPC_URL=https://your-dedicated-rpc.example.com
 
-# A facilitator that settles on the networks you accept
-FACILITATOR_URL=https://x402.org/facilitator
+# A facilitator that lists the networks you accept, and its Solana sponsor for `solana`.
+# https://x402.org/facilitator lists only base-sepolia and solana-devnet (checked 2026-12-10),
+# so it cannot settle either mainnet rail. PayAI lists base and solana.
+FACILITATOR_URL=https://facilitator.payai.network
+SOLANA_FEE_PAYER=CjNFTjvBhbJJd2B5ePPMHRLx1ELZpa8dwQgGL727eKww
 ```
 
 Then run `npm run build && npm start`. Nothing else changes: the same routes,

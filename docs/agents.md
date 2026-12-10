@@ -93,8 +93,9 @@ sign it. The buyer needs USDC only — the facilitator sponsors the SOL fee.
 Base64-encode `{ x402Version: 1, scheme: "exact", network, payload: { transaction } }`
 into `X-PAYMENT`.
 
-Either way the server verifies and settles through the facilitator at
-`https://x402.org/facilitator` and returns the artifact.
+Either way the server verifies and settles through the facilitator in `FACILITATOR_URL`
+(default `https://x402.org/facilitator`, which settles `base-sepolia` and `solana-devnet` only)
+and returns the artifact.
 
 ## 3. Read the receipt
 

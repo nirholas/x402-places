@@ -3,8 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>x402-places — pay-per-query places &amp; POI search for AI agents</title>
-<meta name="description" content="POI concierge over OpenStreetMap Overpass with optional Yelp enrichment — restaurants, cafes, anything, per query Paid per request in USDC on Base or Solana via x402.">
+<title>x402-places: live OpenStreetMap places search for AI agents, paid per call in USDC</title>
+<meta name="description" content="Self-hosted server that sells nearby-places search over OpenStreetMap Overpass to AI agents. $0.002 in USDC on Solana or Base per call: hours, phone, website, address, OSM tags. No API key. Yelp reviews optional, fixtures without a key.">
+<link rel="canonical" href="https://nirholas.github.io/x402-places/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="x402-places">
+<meta property="og:title" content="x402-places: live OpenStreetMap places search for AI agents, paid per call in USDC">
+<meta property="og:description" content="Self-hosted server that sells nearby-places search over OpenStreetMap Overpass to AI agents. $0.002 in USDC on Solana or Base per call: hours, phone, website, address, OSM tags. No API key. Yelp reviews optional, fixtures without a key.">
+<meta property="og:url" content="https://nirholas.github.io/x402-places/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="x402-places: live OpenStreetMap places search for AI agents, paid per call in USDC">
+<meta name="twitter:description" content="Self-hosted server that sells nearby-places search over OpenStreetMap Overpass to AI agents. $0.002 in USDC on Solana or Base per call: hours, phone, website, address, OSM tags. No API key. Yelp reviews optional, fixtures without a key.">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  "name": "x402-places",
+  "description": "Express and TypeScript server that sells nearby points-of-interest search and place detail over the OpenStreetMap Overpass API to AI agents using the x402 protocol. Paid per call in USDC on Solana or Base. Live keyless places data; Yelp enrichment is optional and falls back to labelled fixtures.",
+  "codeRepository": "https://github.com/nirholas/x402-places",
+  "url": "https://nirholas.github.io/x402-places/",
+  "programmingLanguage": "TypeScript",
+  "license": "https://www.apache.org/licenses/LICENSE-2.0",
+  "author": {
+    "@type": "Person",
+    "name": "nirholas",
+    "url": "https://github.com/nirholas"
+  }
+}
+</script>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
 <style>
   :root {
     --accent: #0052ff;
@@ -59,9 +86,9 @@
 <body>
 <div class="wrap">
   <header>
-    <span class="badge">x402 · USDC on Base or Solana</span>
+    <span class="badge">x402 · USDC on Solana or Base</span>
     <h1>x402-places</h1>
-    <p class="tagline">A points-of-interest concierge over OpenStreetMap. An agent sends a coordinate and a category, pays $0.002 in USDC, and gets real places back in the same response — opening hours, phone, website, address, and every OSM tag. Optional Yelp ratings and reviews on the detail route.</p>
+    <p class="tagline">A points-of-interest concierge over OpenStreetMap. An agent sends a coordinate and a category, pays $0.002 in USDC, and gets real places back in the same response, opening hours, phone, website, address, and every OSM tag. Optional Yelp ratings and reviews on the detail route.</p>
     <div class="cta">
       <a class="btn btn-primary" href="https://github.com/nirholas/x402-places">GitHub</a>
       <a class="btn btn-ghost" href="tutorial.md">Tutorial</a>
@@ -81,7 +108,7 @@ npm run dev</code></pre>
       <tr><td><code>GET /search</code></td><td class="price">$0.002</td>
         <td>POIs near the coordinate: name, category, geo, opening hours, phone, website, address, cuisine, full OSM tags</td></tr>
       <tr><td><code>GET /detail/:id</code></td><td class="price">$0.002</td>
-        <td>The complete OSM record for that place plus `enrichment` — rating, review count, price level and reviews (live Yelp when keyed, fixture otherwise)</td></tr>
+        <td>The complete OSM record for that place plus <code>enrichment</code>, rating, review count, price level and reviews (live Yelp when keyed, fixture otherwise)</td></tr>
       <tr><td><code>GET /</code>, <code>GET /health</code>, <code>GET /.well-known/x402</code></td>
         <td class="price">free</td><td>Service info, liveness, discovery manifest</td></tr>
     </table>
@@ -91,17 +118,17 @@ npm run dev</code></pre>
 
   <section>
     <h2>Two rails, one price</h2>
-    <p>The 402 challenge advertises both. Your client picks whichever it can sign.</p>
+    <p>The 402 challenge advertises both. Your client picks whichever it can sign. The default facilitator settles only <code>base-sepolia</code> and <code>solana-devnet</code>; see the README for mainnet.</p>
     <div class="rails">
-      <div class="rail">
-        <h3>USDC on Base</h3>
-        <div>network <code>base-sepolia</code> · <code>base</code> on mainnet</div>
-        <div class="addr">0x40252CFDF8B20Ed757D61ff157719F33Ec332402</div>
-      </div>
       <div class="rail">
         <h3>USDC on Solana</h3>
         <div>network <code>solana</code> · <code>solana-devnet</code> on devnet</div>
         <div class="addr">WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW</div>
+      </div>
+      <div class="rail">
+        <h3>USDC on Base</h3>
+        <div>network <code>base-sepolia</code> · <code>base</code> on mainnet</div>
+        <div class="addr">0x40252CFDF8B20Ed757D61ff157719F33Ec332402</div>
       </div>
     </div>
   </section>
@@ -158,9 +185,9 @@ const artifact = await res.json(); // purchased artifact, in-response</code></pr
     <ul class="links">
       <li><a href="https://github.com/nirholas/x402-places">Source on GitHub</a></li>
       <li><a href="tutorial.md">Full tutorial</a> · <a href="api.md">API reference</a> · <a href="agents.md">For AI agents</a></li>
-      <li><a href="https://github.com/nirholas/x402-places/blob/main/skill.md">skill.md</a> — the agent-facing skill file</li>
-      <li><a href="https://github.com/nirholas/x402-places/blob/main/public/.well-known/x402">/.well-known/x402</a> — discovery manifest (also served live by the app)</li>
-      <li><a href="https://github.com/nirholas/x402-places/blob/main/openapi.json">openapi.json</a> — OpenAPI 3.1</li>
+      <li><a href="https://github.com/nirholas/x402-places/blob/main/skill.md">skill.md</a>, the agent-facing skill file</li>
+      <li><a href="https://github.com/nirholas/x402-places/blob/main/public/.well-known/x402">/.well-known/x402</a>, discovery manifest (also served live by the app)</li>
+      <li><a href="https://github.com/nirholas/x402-places/blob/main/openapi.json">openapi.json</a>, OpenAPI 3.1</li>
       <li><a href="https://x402.org">x402 protocol</a> · <a href="https://x402scan.com">x402scan</a></li>
     </ul>
   </section>

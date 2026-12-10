@@ -1,7 +1,7 @@
 {
   "name": "x402-places",
   "version": "0.1.0",
-  "description": "POI concierge over OpenStreetMap Overpass with optional Yelp enrichment — restaurants, cafes, anything, per query",
+  "description": "Nearby-places search over live OpenStreetMap Overpass data for AI agents, paid per call in USDC on Solana or Base over x402. Optional Yelp enrichment.",
   "license": "Apache-2.0",
   "author": "nirholas <nichxbt@gmail.com>",
   "type": "module",
@@ -17,20 +17,23 @@
   },
   "keywords": [
     "x402",
+    "http-402",
     "micropayments",
     "usdc",
     "solana",
     "base",
     "ai-agents",
     "agentic-commerce",
-    "http-402",
     "openstreetmap",
     "overpass",
     "poi",
     "places",
-    "yelp",
     "local-search",
-    "geo"
+    "geo",
+    "yelp",
+    "express",
+    "typescript",
+    "claude-code-plugin"
   ],
   "scripts": {
     "dev": "tsx src/server.ts",

@@ -1,123 +1,123 @@
 # x402-places
 
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![x402](https://img.shields.io/badge/payments-x402-0052ff.svg)](https://x402.org)
-[![USDC on Base](https://img.shields.io/badge/USDC-Base-0052ff.svg)](https://base.org)
-[![USDC on Solana](https://img.shields.io/badge/USDC-Solana-14f195.svg)](https://solana.com)
-
-**POI concierge over OpenStreetMap Overpass with optional Yelp enrichment —
-restaurants, cafes, anything, per query.** $0.002 in USDC on Base *or* Solana
-per call, and the places come back in the response body: opening hours, phone,
-website, address, cuisine, and the full OSM tag set.
-
-Docs site: **https://nirholas.github.io/x402-places/**
-
-## Why x402 for this
-
-Places data is either free-but-raw (you run your own Overpass client and parse
-OSM tags) or polished-but-gated (a commercial API with a key, a contract, and a
-monthly floor). Neither fits an agent that needs one clean answer about one
-neighbourhood, once. x402 makes the middle ground possible: the route quotes
-$0.002 in the 402 response, the agent pays on whichever chain it holds funds on,
-and it gets normalised POI records with no account, no key, and no minimum.
+x402-places is a self-hosted Express and TypeScript server that sells nearby-places search to AI agents over the x402 (HTTP 402) protocol. An agent sends a coordinate and an optional category, pays $0.002 in USDC on Solana or Base, and gets live OpenStreetMap places back in the same response: name, category, coordinates, opening hours, phone, website, address, cuisine and the full OSM tag set. No account, no API key.
 
 ## Quickstart
 
 ```bash
 git clone https://github.com/nirholas/x402-places
-cd x402-places
-npm install
-npm run dev            # http://localhost:4022 — no configuration needed
+cd x402-places && npm install
+npm run dev          # listens on :4022
 ```
 
-See the price with no wallet at all:
+Ask for places without paying and read the price and rails in the 402 challenge:
 
 ```bash
-curl -s "http://localhost:4022/search?lat=41.3851&lon=2.1734&radius=300&category=cafe&limit=2" | jq
-# 402 + accepts: [ USDC on Base, USDC on Solana ]
+curl -s "http://localhost:4022/search?lat=41.3851&lon=2.1734&radius=300&category=cafe&limit=2" | jq '.accepts[] | {network, maxAmountRequired, payTo}'
 ```
 
-Then buy it, from an agent (wallet funded with Base Sepolia USDC —
-https://faucet.circle.com):
+To pay, run the bundled client with a Base Sepolia wallet that holds test USDC ([faucet](https://faucet.circle.com)):
 
 ```bash
 PRIVATE_KEY=0xYourTestKey npm run client
 ```
 
+The bundled client signs the EVM (EIP-3009) rail. A Solana agent signs an SPL `transferChecked` to the Solana `payTo`, with `extra.feePayer` as the transaction fee payer, and retries with the `X-PAYMENT` header. See [examples/curl.md](examples/curl.md).
+
 ## API
 
-| Route | Price | What you get back |
-|-------|-------|-------------------|
-| `GET /search` | **$0.002** | POIs near the coordinate: name, category, geo, opening hours, phone, website, address, cuisine, full OSM tags |
-| `GET /detail/:id` | **$0.002** | The complete OSM record for that place plus `enrichment` — rating, review count, price level and reviews (live Yelp when keyed, fixture otherwise) |
-| `GET /` | free | Service metadata, live prices, active payment rails, backend status |
-| `GET /health` | free | Liveness probe |
-| `GET /.well-known/x402` | free | Machine-readable discovery manifest |
+| Route | Price | Parameters | Returns |
+|---|---|---|---|
+| `GET /search` | $0.002 | `lat`, `lon` (required), `radius` metres (default 500, max 5000), `category` (an OSM `amenity`, `shop`, `leisure` or `tourism` value such as `cafe`, `pharmacy`, `museum`), `limit` (default 20, max 50) | Named places near the point from Overpass. Not sorted by distance. |
+| `GET /detail/:id` | $0.002 | `id` as returned by search, like `node-123`, `way-123`, `relation-123` | The full OSM record plus an `enrichment` object (rating, review count, price level, reviews). |
+| `GET /` | free | none | JSON service descriptor for agents (live prices, rails, backend status), the landing page for browsers. |
+| `GET /health` | free | none | Liveness. |
+| `GET /.well-known/x402` | free | none | Discovery manifest. |
 
-Full reference: [docs/api.md](docs/api.md) · [openapi.json](openapi.json)
+Invalid input returns `400` with an error code before any upstream call (but see the FAQ on payment order). Details: [docs/api.md](docs/api.md), [openapi.json](openapi.json).
 
-## How x402 works
+## Payment rails
 
-**Pay in USDC on Base or Solana — your client picks the rail.**
+Every paid route answers an unpaid request with one `402` whose `accepts` array lists both rails (the Base entry, then the Solana entry). The client picks one. The server holds no key and never pays gas.
 
-1. **402** — the route, called without payment, replies HTTP 402 with an
-   `accepts` array holding **both** rails: exact price
-   ($0.002 → `2000` USDC base units), asset, and `payTo`.
-2. **Sign** — on Base, the client signs an EIP-3009 USDC authorization (no gas
-   from the payer). On Solana, it signs an SPL `transferChecked` whose fee payer
-   is the facilitator's sponsor account (so the buyer needs USDC only, no SOL).
-3. **Settle** — the server hands the payload to the facilitator
-   (`https://x402.org/facilitator`), which verifies and settles on the chosen chain.
-4. **200** — the same request returns the artifact in the body, with the
-   settlement receipt in the `X-PAYMENT-RESPONSE` header.
+| rail | default network | other network | `payTo` env |
+|---|---|---|---|
+| Solana (SPL `transferChecked`) | `solana` (mainnet) | `SOLANA_NETWORK=devnet` for `solana-devnet` | `SOLANA_PAY_TO_ADDRESS` |
+| Base (EIP-3009) | `base-sepolia` | `NETWORK=base` for mainnet | `PAY_TO_ADDRESS` |
 
-| Rail | Network | Asset | payTo |
-|------|---------|-------|-------|
-| EVM | `base-sepolia` (`base` on mainnet) | USDC | `0x40252CFDF8B20Ed757D61ff157719F33Ec332402` |
-| Solana | `solana` (`solana-devnet` on devnet) | USDC | `WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW` |
+Both rails are verified and settled by one facilitator, `FACILITATOR_URL` (default `https://x402.org/facilitator`). Read this before taking real money (checked against the facilitators' `/supported` on 2026-12-10):
 
-Those are the suite's public receive addresses and the server's defaults. Set
-`PAY_TO_ADDRESS` / `SOLANA_PAY_TO_ADDRESS` to be paid yourself.
+- **The default setup cannot settle the Solana rail.** The default Solana network is mainnet (`solana`), but `x402.org/facilitator` lists only `base-sepolia` and `solana-devnet` for x402 v1. Set `SOLANA_NETWORK=devnet` to test the Solana rail against the defaults. The default `SOLANA_FEE_PAYER` (`CKPKJWNdJEqa81x7CkZ14BVPiY6y16Sxs7owznqtWYp5`) is that facilitator's devnet sponsor.
+- **For mainnet on either rail** use a facilitator that lists your network. `https://facilitator.payai.network` lists `base` and `solana`. With it, set `FACILITATOR_URL=https://facilitator.payai.network` and `SOLANA_FEE_PAYER=CjNFTjvBhbJJd2B5ePPMHRLx1ELZpa8dwQgGL727eKww` (its sponsor for `solana`).
+- **Default `payTo` addresses are the suite's, not yours.** Unless you set `PAY_TO_ADDRESS` and `SOLANA_PAY_TO_ADDRESS`, payments go to the addresses hard-coded in `src/payments.ts`. The boot log says so.
 
-Walkthroughs: [examples/curl.md](examples/curl.md) ·
-[examples/agent-client.ts](examples/agent-client.ts) ·
-[docs/tutorial.md](docs/tutorial.md)
+A rail whose `payTo` is not a valid address is dropped from `accepts` and the other keeps working.
 
-## Real backend / API keys
+## Configuration
 
-| Env | Effect |
-|-----|--------|
-| *(none — Overpass is keyless)* | Place data is **always live** from the [OpenStreetMap Overpass API](https://overpass-api.de). No key, no fixture mode. Set `OVERPASS_URL` to use your own Overpass instance. |
-| `YELP_API_KEY` | Live [Yelp Fusion](https://docs.developer.yelp.com) ratings and reviews on `/detail/:id` (`enrichment.source: "yelp"`). Free tier available. |
-| *(`YELP_API_KEY` unset)* | Deterministic fixture enrichment, labelled `enrichment.source: "fixture"`. Same place → same numbers. The demo never requires a key. |
+| Variable | Default | Purpose |
+|---|---|---|
+| `PORT` | `4022` | HTTP port. |
+| `OVERPASS_URL` | `https://overpass-api.de/api/interpreter` | Overpass endpoint. Point at your own instance for throughput. |
+| `OVERPASS_USER_AGENT` | `x402-places/0.1 (+repo url)` | Sent to Overpass, which rejects anonymous clients. |
+| `OVERPASS_TIMEOUT_MS` | `30000` | Client-side timeout. |
+| `YELP_API_KEY` | unset | Turns on live Yelp enrichment on `/detail/:id`. |
+| `SOLANA_NETWORK`, `NETWORK` | `mainnet-beta`, `base-sepolia` | Networks to advertise. |
+| `FACILITATOR_URL` | x402.org | Verify and settle for both rails. |
+| `SOLANA_FEE_PAYER` | x402.org devnet sponsor | Advertised as `extra.feePayer`. |
+| `PAY_TO_ADDRESS`, `SOLANA_PAY_TO_ADDRESS` | suite addresses | Where the USDC goes. |
+| `PUBLIC_BASE_URL` | request host | Base of the `resource` URL in the challenge. Set it behind a proxy. |
 
-All variables: [.env.example](.env.example)
+## What is real and what is a fixture
+
+- **Places are live.** Every `/search` and `/detail` calls the OpenStreetMap Overpass API. There is no fixture mode for places. The public Overpass instance is shared and rate limited (it answered `502 at capacity` when this README was checked), so use your own instance for anything beyond a demo.
+- **Reviews are a fixture unless you set `YELP_API_KEY`.** Without a key, `/detail/:id` returns an invented rating, review count, price level and three review texts with authors like `demo_user_123`, generated from the place id, and marks them `enrichment.source: "fixture"`. Do not present them as real reviews. With a key, the server matches the place on Yelp by name within 150 m (first hit only) and returns that business's rating and review excerpts, `enrichment.source: "yelp"`. No match returns rating 0 and `note: "No Yelp match found for this place."`.
+
+## FAQ
+
+### How do I give an AI agent a nearby-places tool without an API key?
+
+Run this server and let the agent call `GET /search`. It pays $0.002 per call in USDC over x402, so there is no signup. [examples/mcp-tool.md](examples/mcp-tool.md) wraps the two routes as Claude MCP tools, and [skill.md](skill.md) describes them for agents.
+
+### Where does the place data come from?
+
+OpenStreetMap, through the Overpass API, so it carries OSM's licence (ODbL) and OSM's gaps. Hours, phone and website appear only when a mapper tagged them. Elements without a `name` tag are dropped.
+
+### What does `category` accept?
+
+One value matching the `amenity`, `shop`, `leisure` or `tourism` tag (lowercase letters, digits and underscores, up to 40 characters). Without `category`, search returns named elements that have any `amenity` tag.
+
+### Are the Yelp ratings real?
+
+Only when `YELP_API_KEY` is set and the response says `enrichment.source: "yelp"`. Otherwise they are deterministic fixtures. See the section above.
+
+### Am I charged if Overpass or Yelp fails?
+
+Yes. The paywall verifies and settles the payment before the handler runs, so a later upstream error (`502 upstream_error`) or an unknown id (`404`) does not refund the call. Input is validated only after payment too, so check `lat`, `lon`, `radius`, `limit` and `category` on the client first.
+
+### Which networks and wallets work?
+
+USDC on Solana (SPL) and USDC on Base (EIP-3009). Defaults are Solana mainnet and Base Sepolia, but the default facilitator cannot settle Solana mainnet. See "Payment rails".
+
+### Can I run only one rail?
+
+Yes. Set the other rail's `payTo` env var to something that is not a valid address and it is left out of the challenge.
+
+### Does it have a browser checkout?
+
+Optionally. If `@three-ws/x402-payment-modal` and the Solana web3 packages are installed (they are optional dependencies), the server mounts a Phantom checkout helper at `/api/x402-checkout`. Agents do not need it.
 
 ## For AI agents
 
-- **[skill.md](skill.md)** — agent-facing skill file: endpoints, prices,
-  schemas, both payment rails. Point your agent at it.
-- **`GET /.well-known/x402`** — discovery manifest listing every resource with
-  both networks. Indexable by [x402scan.com](https://x402scan.com), the x402
-  Bazaar, and [agentic.market](https://agentic.market).
-- **MCP** — [examples/mcp-tool.md](examples/mcp-tool.md) exposes these routes as
-  Claude MCP tools, with per-wallet spend caps and a
-  `claude_desktop_config.json` example.
-- More: [docs/agents.md](docs/agents.md)
-
-## Docs
-
-- Landing: https://nirholas.github.io/x402-places/
-- [Tutorial](docs/tutorial.md) · [API reference](docs/api.md) · [For AI agents](docs/agents.md)
+[skill.md](skill.md), the discovery manifest at [public/.well-known/x402](public/.well-known/x402), [docs/agents.md](docs/agents.md), [AGENTS.md](AGENTS.md) and [llms.txt](llms.txt). Site: https://nirholas.github.io/x402-places/ . Part of the [x402 Suite](https://github.com/nirholas/x402-suite).
 
 ## Support
 
-Questions, bugs, or a listing request: **nichxbt@gmail.com** ·
-[open an issue](https://github.com/nirholas/x402-places/issues)
+Questions, bugs, or a listing request: nichxbt@gmail.com or [open an issue](https://github.com/nirholas/x402-places/issues).
 
 ## License
 
-Apache-2.0. Part of the [x402 Suite](https://github.com/nirholas/x402-suite).
+[Apache-2.0](LICENSE)
 
 ## Star History
 
