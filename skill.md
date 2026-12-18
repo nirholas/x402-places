@@ -14,33 +14,38 @@ There is nothing to poll and nothing to collect later.
 
 ## Payment
 
-This service speaks **x402** (HTTP 402 Payment Required, <https://x402.org>).
+This service speaks **x402 v2** (HTTP 402 Payment Required, <https://x402.org>).
 
 **Pay in USDC on Base or Solana — your client picks the rail.**
 
 | Rail | Network | Asset | payTo |
 |------|---------|-------|-------|
-| EVM | `base-sepolia` (`base` on mainnet) | USDC | `0x40252CFDF8B20Ed757D61ff157719F33Ec332402` |
-| Solana | `solana` (`solana-devnet` on devnet) | USDC | `WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW` |
+| EVM | `eip155:84532` Base Sepolia (`eip155:8453` Base on mainnet) | USDC | `0x40252CFDF8B20Ed757D61ff157719F33Ec332402` |
+| Solana | `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1` Devnet (`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp` on mainnet) | USDC | `WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW` |
 
-Facilitator: `FACILITATOR_URL`, default `https://x402.org/facilitator`, which lists only `base-sepolia` and `solana-devnet` (checked 2026-12-10). The default Solana network is `solana` (mainnet), so run with `SOLANA_NETWORK=devnet` against the default facilitator, or use one that lists `solana`.
+Facilitator: `FACILITATOR_URL`, one facilitator for both rails. It defaults to `https://x402.org/facilitator` on testnets (Base Sepolia, Solana Devnet, the defaults) and to `https://facilitator.payai.network` on mainnet. The live rails are in `GET /.well-known/x402`.
 
 Flow:
 
-1. Call the endpoint with no `X-PAYMENT` header. You get **402** with an
-   `accepts` array holding **both** rails.
-2. Pick a rail, sign the payment, and put the base64 payload in `X-PAYMENT`.
+1. Call the endpoint with no `PAYMENT-SIGNATURE` header. You get **402** with the
+   x402 v2 `PaymentRequired` object, base64 in the `PAYMENT-REQUIRED` header and
+   as the JSON body. Its `accepts` array holds **both** rails.
+2. Pick a rail, sign the payment, and put the base64 `PaymentPayload` in `PAYMENT-SIGNATURE`.
 3. Repeat the request. You get **200** with the artifact, and a settlement
-   receipt in the `X-PAYMENT-RESPONSE` header (base64 JSON:
-   `{ success, rail, network, transaction, payer, amount, asset }`).
+   receipt in the `PAYMENT-RESPONSE` header (base64 JSON:
+   `{ success, transaction, network, payer }`). You are charged only when the
+   route succeeds: a 4xx/5xx answer settles nothing.
 
-Use `x402-fetch` (EVM), a Solana x402 client, or any x402-aware HTTP client —
+Use `@x402/fetch` with `@x402/evm` or `@x402/svm`, or any x402 v2 client;
 the wire format is the standard one.
 
 ```ts
-import { wrapFetchWithPayment, createSigner } from "x402-fetch";
-const signer = await createSigner("base-sepolia", process.env.PRIVATE_KEY!);
-const pay = wrapFetchWithPayment(fetch, signer);
+import { x402Client, wrapFetchWithPayment } from "@x402/fetch";
+import { ExactEvmScheme } from "@x402/evm/exact/client";
+import { privateKeyToAccount } from "viem/accounts";
+
+const client = new x402Client().register("eip155:*", new ExactEvmScheme(privateKeyToAccount(process.env.PRIVATE_KEY as `0x${string}`)));
+const pay = wrapFetchWithPayment(fetch, client);
 const res = await pay("{BASE_URL}/search?lat=41.3851&lon=2.1734&radius=300&category=cafe&limit=2");
 const artifact = await res.json();
 ```

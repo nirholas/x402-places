@@ -5,7 +5,8 @@
  * document must agree, and the runtime is authoritative for x402scan
  * discovery. Regenerate rather than hand-editing.
  *
- * Shape follows the x402 Bazaar convention:
+ * Each pair is sent as the x402 v2 Bazaar discovery extension
+ * (`extensions.bazaar`) on the 402 challenge. Shape:
  *   `input`  — how to call the route (`type: "http"`, method, query params /
  *              JSON body fields)
  *   `output` — the JSON-Schema of the 200 response body.

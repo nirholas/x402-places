@@ -50,7 +50,7 @@
   <h1>x402-places</h1>
   <p class="lead">POI concierge over OpenStreetMap Overpass with optional Yelp enrichment — restaurants, cafes, anything, per query</p>
   <p>
-    <span class="badge">HTTP 402 · x402 v1</span>
+    <span class="badge">HTTP 402 · x402 v2</span>
     <span class="badge">USDC on Base or Solana</span>
     <span class="badge">no API key</span>
   </p>
@@ -68,19 +68,22 @@
   </table>
 
   <h2>Call it</h2>
-  <pre><code>npm i x402-fetch viem
+  <pre><code>npm i @x402/fetch @x402/evm viem
 
-import { wrapFetchWithPayment } from "x402-fetch";
+import { x402Client, wrapFetchWithPayment } from "@x402/fetch";
+import { ExactEvmScheme } from "@x402/evm/exact/client";
 import { privateKeyToAccount } from "viem/accounts";
 
-const fetchWithPay = wrapFetchWithPayment(
-  fetch,
-  privateKeyToAccount(process.env.PRIVATE_KEY)
+const client = new x402Client().register(
+  "eip155:*",
+  new ExactEvmScheme(privateKeyToAccount(process.env.PRIVATE_KEY))
 );
-const res = await fetchWithPay("http://localhost:4022/search");
+const fetchWithPay = wrapFetchWithPayment(fetch, client);
+const res = await fetchWithPay("http://localhost:4022/search?lat=41.3851&amp;lon=2.1734&amp;radius=300&amp;category=cafe");
 console.log(await res.json());</code></pre>
-  <p class="lead">An unpaid request answers <code>402</code> with the accepted rails; retry with the
-  <code>X-PAYMENT</code> header and the artifact comes back in the body of that same request.</p>
+  <p class="lead">An unpaid request answers <code>402</code> with the accepted rails in the
+  <code>PAYMENT-REQUIRED</code> header (x402 v2); retry with the <code>PAYMENT-SIGNATURE</code> header and
+  the artifact comes back in the body of that same request. You are charged only if it succeeds.</p>
 
   <h2>Machine-readable</h2>
   <ul>

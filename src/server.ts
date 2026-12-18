@@ -7,6 +7,7 @@
  * challenge advertises both rails and the client picks.
  */
 import "dotenv/config";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,6 +21,7 @@ import {
   type RoutePrices,
 } from "./payments.js";
 import { ROUTE_SCHEMAS } from "./schemas.js";
+import { liveManifest } from "./x402.js";
 import { hasYelpKey, parsePoiId, placeDetail, searchPlaces } from "./service.js";
 
 const require = createRequire(import.meta.url);
@@ -53,9 +55,14 @@ app.use(paywall(ROUTES, { service: "x402-places" }));
 const checkoutRouter = await solanaCheckoutRouter();
 if (checkoutRouter) app.use("/api/x402-checkout", checkoutRouter);
 
-// Discovery manifest — before express.static so it keeps an explicit JSON type.
-app.get("/.well-known/x402", (_req, res) => {
-  res.type("application/json").sendFile(join(publicDir, ".well-known", "x402"));
+// Discovery manifest with the live rails (networks, payTo, facilitator) —
+// before express.static so it keeps an explicit JSON type.
+const manifest = JSON.parse(readFileSync(join(publicDir, ".well-known", "x402"), "utf8")) as Record<
+  string,
+  unknown
+>;
+app.get("/.well-known/x402", async (_req, res) => {
+  res.type("application/json").send(JSON.stringify(await liveManifest(manifest), null, 2));
 });
 
 // `index: false` keeps `GET /` on the handler below, which serves the landing
@@ -77,6 +84,7 @@ app.get("/", (req, res) => {
       "POI concierge over OpenStreetMap Overpass with optional Yelp enrichment — restaurants, cafes, anything, per query",
     payment: {
       protocol: "x402",
+      x402Version: 2,
       note: "Pay in USDC on Base or Solana — your client picks the rail.",
       facilitator: facilitatorUrl(),
       rails: rails(),
@@ -211,7 +219,7 @@ app.listen(port, () => {
   console.log("  payment rails:");
   for (const rail of rails()) {
     console.log(
-      `    ${rail.rail === "evm" ? "EVM   " : "Solana"}  ${rail.network.padEnd(14)} ${rail.asset} → ${rail.payTo}`,
+      `    ${rail.rail === "evm" ? "EVM   " : "Solana"}  ${rail.network.padEnd(40)} ${rail.asset} → ${rail.payTo}`,
     );
   }
   console.log(`  facilitator: ${facilitatorUrl()}`);

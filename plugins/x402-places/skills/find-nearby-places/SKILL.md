@@ -19,7 +19,7 @@ cd x402-places && npm install
 npm run dev        # tsx src/server.ts, listens on :4022 (PORT overrides)
 ```
 
-Environment (see `.env.example`): `OVERPASS_URL` (default `https://overpass-api.de/api/interpreter`), `YELP_API_KEY` (optional, enables live Yelp enrichment). Payment settings: `PAY_TO_ADDRESS` (Base receive address), `SOLANA_PAY_TO_ADDRESS`, `NETWORK` (`base-sepolia` default, or `base`), `SOLANA_NETWORK`, `FACILITATOR_URL`, `PUBLIC_BASE_URL`. Set your own pay-to addresses to be paid yourself. `npm run build` then `npm start` runs the compiled server.
+Environment (see `.env.example`): `OVERPASS_URL` (default `https://overpass-api.de/api/interpreter`), `YELP_API_KEY` (optional, enables live Yelp enrichment). Payment settings: `PAY_TO_ADDRESS` (Base receive address), `SOLANA_PAY_TO_ADDRESS`, `NETWORK` (`base-sepolia` default, or `base`), `SOLANA_NETWORK` (follows `NETWORK`: Devnet with Base Sepolia), `FACILITATOR_URL`, `PUBLIC_BASE_URL`. Set your own pay-to addresses to be paid yourself. `npm run build` then `npm start` runs the compiled server.
 
 ## Routes
 
@@ -31,7 +31,7 @@ Environment (see `.env.example`): `OVERPASS_URL` (default `https://overpass-api.
 
 ## Paying
 
-An unpaid request to a paid route returns 402 with an `accepts` array listing both rails (USDC on Base or Solana). Sign the entry your wallet supports and retry with the base64 `X-PAYMENT` header. The settlement receipt is in the `X-PAYMENT-RESPONSE` header. The reference client is `examples/agent-client.ts` (`npm run client`), which uses `x402-fetch` with `PRIVATE_KEY` for a Base Sepolia wallet and `BASE_URL` (default `http://localhost:4022`).
+An unpaid request to a paid route returns 402 (x402 v2) with the challenge in the `PAYMENT-REQUIRED` header (base64) and the JSON body; its `accepts` array lists both rails (USDC on Base or Solana, CAIP-2 network ids). Sign the entry your wallet supports and retry with the base64 `PAYMENT-SIGNATURE` header. The settlement receipt is in the `PAYMENT-RESPONSE` header; a 4xx/5xx answer is not charged. The reference client is `examples/agent-client.ts` (`npm run client`), which uses `@x402/fetch` with `PRIVATE_KEY` for a Base Sepolia wallet and `BASE_URL` (default `http://localhost:4022`).
 
 ## Example
 

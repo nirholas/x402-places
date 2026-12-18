@@ -14,9 +14,9 @@ x402-places is an Express and TypeScript server that sells nearby-places search 
 ## Repository layout
 
 - `src/server.ts`: Express app, route prices (`GET /search` and `GET /detail/:id`, $0.002 each), input validation, port `4022`.
-- `src/payments.ts`: the dual-rail x402 paywall. Builds `accepts` (Base entry, then Solana entry) and verifies and settles both through one facilitator (`FACILITATOR_URL`). Settlement happens before the handler runs.
+- `src/payments.ts`: the dual-rail x402 v2 paywall. Builds `accepts` (Base entry, then Solana entry), verifies the payment, runs the handler, and settles through one facilitator (`FACILITATOR_URL`) only if the handler answered below 400. `src/x402.ts` is the shared protocol layer (headers, CAIP-2 networks, facilitator client) on the official `@x402/*` packages.
 - `src/service.ts`: Overpass queries (`searchPlaces`, `placeDetail`), Yelp matching, fixture enrichment.
-- `src/schemas.ts`: per-route output schemas copied into the 402 (generated from `openapi.json`).
+- `src/schemas.ts`: per-route schemas sent in the 402 as the x402 v2 Bazaar extension (generated from `openapi.json`).
 - `public/`: served by the app (`index.html`, `openapi.json`, `.well-known/x402`). `docs/`: the GitHub Pages site (legacy build from `main:/docs`) plus `api.md`, `agents.md`, `tutorial.md`. They are different files.
 - `examples/` (`agent-client.ts`, `curl.md`, `mcp-tool.md`), `plugins/x402-places` (Claude Code plugin), `skill.md`, `openapi.json`.
 
